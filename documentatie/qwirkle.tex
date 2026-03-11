@@ -1,0 +1,186 @@
+\documentclass[10pt]{article} % de schimbat?
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{amsthm}
+\usepackage{amsfonts}
+\usepackage{graphicx}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{listings}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[small]{titlesec}
+\usepackage{tgpagella}
+\usepackage{geometry}
+\usepackage{subcaption}
+% \usepackage[paperheight=16cm,paperwidth=12cm,textwidth=10cm]{geometry}
+
+\usepackage{lipsum}% for some dummy text
+\usepackage[colorlinks=true,pdfborder={0 0 0},linkcolor=red]{hyperref}
+
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+\lstdefinestyle{mystyle}{
+    backgroundcolor=\color{backcolour},   
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,         
+    breaklines=true,                 
+    captionpos=b,                    
+    keepspaces=true,                 
+    numbers=left,                    
+    numbersep=5pt,                  
+    showspaces=false,                
+    showstringspaces=false,
+    showtabs=false,                  
+    tabsize=2
+}
+\lstset{style=mystyle}
+
+\geometry{
+ 	left=25mm,
+ 	top=20mm,
+ 	right=25mm
+}
+
+\title{\textbf{Calculator automat de scor pentru jocul Qwirkle. \\ Prezentarea soluției}}
+\author{Bercaru Alexandru-Mihai}
+\date{Decembrie 2025}
+
+\begin{document}
+
+\maketitle
+
+\section*{Descrierea temei}
+Scopul acestei teme a fost de a dezvolta un sistem care să extragă informațiile vizuale din imagini ce corespund mutărilor din cadrul jocului \textit{Quirkle Connect}. Sistemul trebuia să identifice corect pozițiile de pe tabla de joc la care au fost adăugate piesele, să clasifice piesele adăugate în funcție de formă și culoare și, în plus, să calculeze punctajul total al rundei.
+
+\section*{Extragerea tablei de joc}
+O primă etapă necesară pentru a extrage corect informațiile de pe tabla de joc a presupus identificarea tablei și redimensionarea imaginii astfel încât aceasta să conțină doar pixelii importanți. Pentru a obține tabla, s-a procedat astfel (etapele intermediare ale procesului pot fi vizualizate în figura \ref{fig:extractingboard}):
+
+\begin{itemize}
+	\item pentru a evidenția muchiile din imagine, am îmbunătățit contrastul prin aplicarea unei combinații liniare între imaginea peste care a fost aplicată un filtru median și imaginea blurată cu un filtru gaussian (imaginea blurată având pondere negativă), eliminând astfel componentele cu frecvență joasă.
+	\item am aplicat un prag pentru a obține o imagine binară (care să păstreze doar pixelii cu intensitate mică, incluzându-i și pe cei de pe marginile tablei), peste care am aplicat operatori morfologici: \textbf{dilatare} pentru a evidenția muchiile și \textbf{eroziune} pentru a elimina din zgomot
+	\item folosind metoda Canny, am extras muchiile, care au fost utilizate la găsirea contururilor. Parcurgând fiecare contur, am căutat pixelii care pot reprezenta colțurile tablei și am calculat aria conturului delimitat de cei 4 pixeli. Conturul închis de arie maximă a fost considerat ca fiind tabla de joc.
+	\item întrucât anumite piese nu erau încadrate perfect de marginile tablei, imaginile finale au fost ”bordate” cu pixeli din jurul tablei (marginea a fost considerată drept jumătate din dimensiunea unui pătrat de pe tablă).
+\end{itemize}
+
+Unei table de joc am asociat un careu format din 16 linii și 16 coloane (definite în cod prin perechi de puncte - extremitățile segmentelor, care se aflau pe marginea tablei), cu ajutorul cărora puteam să localizez fiecare pătrat de pe tablă: între linia 0 și linia 1 se află primul ”rând orizontal” cu pătrate, între coloana 0 și coloana 1 se află primul ”rând vertical” cu pătrate ș.a.m.d. Careul poate fi vizualizat în figura \ref{fig:linedboard}.
+
+\begin{figure}[!h]
+    \centering
+	\includegraphics[scale=0.5]{lines.jpg}
+        \caption{Tabla de joc peste care a fost desenat careul.}
+        \label{fig:linedboard}
+\end{figure}
+
+\begin{figure}[!h]
+    \centering
+
+    % Row 1
+    \begin{subfigure}[b]{0.3\textwidth}
+        \centering
+        \includegraphics[height=5cm]{initial_img.jpg}
+        \caption{Imaginea inițială în format grayscale}
+        \label{fig:a}
+    \end{subfigure}
+    \begin{subfigure}[b]{0.3\textwidth}
+        \centering
+        \includegraphics[height=5cm]{img_sharp.jpg}
+        \caption{Imaginea cu contrast ridicat}
+        \label{fig:b}
+    \end{subfigure}
+    \begin{subfigure}[b]{0.3\textwidth}
+        \centering
+        \includegraphics[height=5cm]{img_eroded.jpg}
+        \caption{După aplicarea operatorilor morfologici}
+        \label{fig:c}
+    \end{subfigure}
+
+    % Row 2
+    \begin{subfigure}[b]{0.3\textwidth}
+        \centering
+        \includegraphics[height=5cm]{img_canny.jpg}
+        \caption{Rezultatul aplicării metodei Canny}
+        \label{fig:d}
+    \end{subfigure}
+    \begin{subfigure}[b]{0.3\textwidth}
+        \centering
+        \includegraphics[height=5cm]{img_colturi.jpg}
+        \caption{Pixelii detectați drept colțurile tablei}
+        \label{fig:e}
+    \end{subfigure}
+    \begin{subfigure}[b]{0.3\textwidth}
+        \centering
+        \includegraphics[height=5cm]{img_board.jpg}
+        \caption{Tabla extrasă}
+        \label{fig:f}
+    \end{subfigure}
+    \caption{Etapele procesului de extragere a tablei din imaginile de antrenare/test}
+    \label{fig:extractingboard}
+\end{figure}
+
+\section*{Procesarea șabloanelor}
+	Într-o etapă premergătoare, am selectat manual imagini cu fiecare tip de piesă, folosind imaginile auxiliare și funcția pentru extragerea tablei dintr-o imagine. Ulterior, imaginile cu piese au fost procesate pentru a crea șabloane: au fost aduse la dimensiunea unui pătrat de pe tabla de joc și a fost eliminat fundalul (marginile negre, care în unele cazuri nu aveau aceeași intensitate, creând astfel zgomot suplimentar). În final, un set de 6 piese, câte una din fiecare formă, au fost transformate în imagini binare, pentru a fi folosite la  \textit{template matching}.
+\begin{figure}[!h]
+    \centering
+	\includegraphics[scale=0.3]{templates.jpg}
+        \caption{O parte din șabloanele folosite}
+        \label{fig:templates}
+\end{figure}
+
+\section*{Localizarea pieselor plasate în cadrul unei runde}
+Având în vedere faptul că imaginile sunt numerotate conform cu succesiunea de mutări de la începutul unui joc, diferența între două imagini ”consecutive” oferă o estimare destul de bună a pozițiilor pieselor adăugate la o mutare. Pentru a elimina pixelii de intensitate redusă care pot apărea în imaginea-diferență din cauza faptului că între cele două table nu există o suprapunere perfectă, aplic un prag și operatorul de eroziune. Este imposibil să elimin toți pixelii situați ”în afara” pătratelor în care s-au adăugat piese, de aceea este necesară o condiție suplimentară. Parcurgând fiecare pătrat din careu, calculez 4 medii de intensități: în jumătățile din stânga și din dreapta, de sus și de jos ale pătratului. Stabilesc că în acel pătrat a fost adăugată o piesă dacă 1) fiecare din cele 4 medii este nenulă și 2) media intensităților în întregul pătrat este mai mare decât un prag (stabilit empiric).
+
+\begin{figure}[!h]
+    \centering
+	\includegraphics[scale=0.3]{mean.jpg}
+        \caption{Fragment din funcția find-piece-locations, în care se ilustrează condiția de selecție pentru un pătrat}
+        \label{fig:mean}
+\end{figure}
+
+\section*{Detectarea formei și culorii}
+Pentru fiecare pătrat în care am detectat o piesă adăugată, selectez o regiune care să includă și un ”padding” în jurul acelui pătrat, pentru a mă asigura că sub-imaginea cuprinde în întregime piesa. Folosing template matching, calculez corelația între sub-imagine și fiecare șablon, și consider că forma corectă este cea pentru care se obține corelația maximă. De asemenea, salvez coordonatele pixelului pentru care a fost calculată cea mai bună corelație,
+pe care îl voi considera în continuare drept colțul stânga-sus al piesei adăugate (acesta nu coincide neapărat cu colțul din stânga-sus al pătratului de pe tablă - exemplu în figura \ref{fig:colorandshape}). Raportat la acel pixel, extrag o nouă sub-imagine, de dimensiunea șabloanelor, care va conține doar piesa. \\
+
+\begin{figure}[!h]
+    \centering
+	\includegraphics[scale=0.3]{select_patch.jpg}
+        \caption{Adăugarea unui ”padding” fiecărui pătrat din tabla de joc (înainte de a aplica template matching)}
+        \label{fig:selectpatch}
+\end{figure}
+
+\begin{figure}[!h]
+    \centering
+
+    % Row 1
+    \begin{subfigure}[b]{0.35\textwidth}
+        \centering
+        \includegraphics[height=3cm]{piesa_template_matching.jpg}
+        \caption{Imaginea pe care aplic template matching (piesa care trebuie detectată este trifoiul)}
+        \label{fig:a}
+    \end{subfigure}
+   
+    \begin{subfigure}[b]{0.35\textwidth}
+        \centering
+        \includegraphics[height=3cm]{piesa_color.jpg}
+        \caption{Imaginea pe care aplic detecția de culoare}
+        \label{fig:b}
+    \end{subfigure}
+
+    \caption{Etape în detecția formei și culorii}
+    \label{fig:colorandshape}
+\end{figure}
+
+Pentru detecția culorii, aplic transformări similare cu cele aplicate în cazul șabloanelor pentru a elimina fundalul și compar piesa cu fiecare din cele șase șabloane cu aceeași formă, însă de culori diferite (i.e., pentru piesa detectată ca trifoi, o voi compara cu trifoiul albastru, cel verde etc., salvate drept șabloane). În acest caz, am ales o măsură de similaritate bazată pe diferențele mediilor calculare pe fiecare canal, în spațiul HSV. Pentru imaginea decupată și fiecare șablon, calculez media pixelilor pe dimensiunile Hue și Saturation, pentru acei pixeli ”cu culoare” (ignor marginile negre) și care au intensitatea (Value) mai mare decât un prag, iar formula în baza căreia selectez culoarea cea mai apropiată este o combinație liniară (cu coeficienții aleși empiric) a celor două diferențe: $4 * dh + 0.5 * ds$, unde $dh$ - diferența mediilor pe canalul Hue, $ds$ - diferența mediilor pe canalul Saturation. 
+
+\section*{Extragerea informației din cadrane și calcularea punctajului}
+Pentru fiecare din cele 4 cadrane, este suficient să analizez pătratul din stânga-sus (aflate la pozițiile (1,1), (1,9), (9,1), (9,9) ) pentru a determina orientarea cadranelor și a stabili locațiile pieselor aflate la început pe fiecare tablă. Selectez cele 4 pătrate, adăugând în prealabil un ”padding”, și aplic template matching folosind o imagine cu cifra ”2” (ce reprezintă bonusul de 2 puncte). Dacă se va găsi o corelație bună, înseamnă că în acel cadran piesele de început sunt situate pe diagonala secundară, iar în caz contrar, înseamnă că în acel pătrat se afla o piesă, deci piesele sunt situate pe diagonala principală. Memorând ce diagonale (principală sau secudnară) sunt ocupate cu piese în fiecare cadran, pot deduce pozițiile tuturor pieselor de start, dar și a pătratelor cu punctaje bonus. Ulterior, punctajul unei runde se calculează parcurgând liniile și coloana / coloana și liniile pe care au fost adăugate piese și adunând lungimile șirurilor de piese.
+
+\end{document}
+
